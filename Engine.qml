@@ -160,16 +160,24 @@ Item {
   onNeedsGeneratedChanged: writeConfig()
   onBarsChanged: writeConfig()
 
+  readonly property bool shouldRun: active && useCava && configReady && !restarting
+  // Set when we stop cava, until it next starts.
+  property bool stopping: false
+  onShouldRunChanged: if (!shouldRun && cava.running) stopping = true
+
   Process {
     id: cava
     command: ["cava", "-p", engine.configPath]
-    running: engine.active && engine.useCava && engine.configReady && !engine.restarting
+    running: engine.shouldRun
     property double startedAt: 0
     stdout: SplitParser {
       onRead: function(line) { engine.levels = Model.parseFrame(line) }
     }
     onExited: function(code) {
-      if (engine.restarting || !engine.active || !engine.useCava) return
+      // The exit arrives after the stop that caused it, by when a new widget
+      // may already want cava again, so it's checked against what we asked for.
+      // A kill signal (SIGTERM 15, SIGKILL 9) came from us or the system.
+      if (engine.stopping || !engine.shouldRun || code === 15 || code === 9) return
       // It died on its own. Right after starting (a bad config, no audio
       // server) that counts toward giving up on cava; either way, try again.
       if (code !== 0 && Date.now() - startedAt < 3000) {
@@ -178,7 +186,10 @@ Item {
       }
       retry.restart()
     }
-    onRunningChanged: if (running) startedAt = Date.now(); else engine.levels = []
+    onRunningChanged: {
+      if (running) { startedAt = Date.now(); engine.stopping = false }
+      else engine.levels = []
+    }
   }
   Timer { id: retry; interval: 1000; onTriggered: engine.kickCava() }
 
