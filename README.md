@@ -2,7 +2,7 @@
 
 A minimal audio spectrum visualizer for the [Omarchy](https://omarchy.org) bar (Omarchy 4.6+).
 
-- **Shows only while audio plays:** an MPRIS player (Spotify, mpv, a browser) is playing, or the default output actually carries sound (games, apps without MPRIS). It hides when the output is muted, and stays up 2.5s after audio stops so track skips don't flicker.
+- **Shows only while this computer makes sound:** any app's audio on the default output (players, browsers, games). A player that reports "playing" but plays on another device, such as a TV, doesn't count. It hides when the output is muted, and stays up a few seconds after audio stops so track skips don't flicker.
 - **Zero CPU when idle:** nothing runs while nothing plays. `cava` runs only while the widget shows, and stops while a fullscreen window covers the bar or the screen is locked.
 - **One `cava` for all monitors:** a shared service runs a single `cava`, and every monitor's bar draws from it.
 - **Works without `cava`:** if `cava` is missing or fails, the bars follow PipeWire's level meter instead (loudness per channel, not a spectrum).

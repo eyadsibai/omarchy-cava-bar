@@ -8,8 +8,9 @@ import "CavaModel.js" as Model
 // Everything the visualizer knows, kept in one place so one cava serves every
 // bar: there is a bar per monitor, and each would otherwise start its own.
 //
-// It shows while audio is really playing (an MPRIS player says so, or the
-// default output carries sound), and never while that output is muted. cava
+// It shows while this machine's output carries sound from an app, and never
+// while that output is muted. A player reporting "playing" over MPRIS isn't
+// enough: it may be playing on another device (a TV, a phone). cava
 // runs only while it shows and at least one bar wants it (a bar under a
 // fullscreen window, hidden, or locked doesn't). Without cava, or if cava
 // fails, the bars follow PipeWire's own level meter instead.
@@ -88,7 +89,7 @@ Item {
   property bool sounding: false
   Timer { id: silence; interval: 1500; onTriggered: engine.sounding = false }
 
-  readonly property bool audible: !sinkMuted && (playingPlayer !== null || sounding)
+  readonly property bool audible: !sinkMuted && sounding
 
   // Keep showing for a moment after audio stops, so a track skip doesn't blink.
   property bool shown: false
