@@ -55,6 +55,26 @@ test("isAppStream skips system audio processing", () => {
   assert.equal(M.isAppStream({ "application.process.binary": "mpv" }), true)
 })
 
+test("players match their own audio stream on this machine", () => {
+  const stream = (name, extra = {}) => ({ ready: true, properties: { "application.name": name }, ...extra })
+  const spotify = { identity: "Spotify", dbusName: "org.mpris.MediaPlayer2.spotify", isPlaying: true }
+  const firefox = { desktopEntry: "firefox", dbusName: "org.mpris.MediaPlayer2.firefox.instance_1_23", isPlaying: false }
+  const plex = { identity: "Plex", dbusName: "org.mpris.MediaPlayer2.plex", isPlaying: true }
+  const streams = [stream("Spotify"), stream("Firefox")]
+
+  assert.equal(M.streamLabelKey("PipeWire ALSA [Spotify]"), "spotify")
+  assert.equal(M.playerHasStream(spotify, streams), true)
+  assert.equal(M.playerHasStream(plex, streams), false)          // casting to a TV
+  assert.equal(M.playerHasStream({}, streams), false)
+  assert.equal(M.playerHasStream(spotify, []), false)
+  // Falls back to the node's own names before its properties are ready.
+  assert.equal(M.playerHasStream(spotify, [{ ready: false, name: "spotify" }]), true)
+
+  // Playing first, then paused ones that still hold a stream; never Plex.
+  assert.deepEqual(M.localPlayers([firefox, plex, spotify], streams), [spotify, firefox])
+  assert.deepEqual(M.localPlayers([plex], streams), [])
+})
+
 test("track text stays one short plain line", () => {
   assert.equal(M.trackLine("Song", "Band"), "Song · Band")
   assert.equal(M.trackLine("", "Band"), "Band")

@@ -81,6 +81,57 @@ function isShellLevelMeter(name) {
   return value === "quickshell" || value === "quickshell-peak-monitor"
 }
 
+// Matching an MPRIS player to its audio stream, by the media service's rule:
+// the player's app name and the stream's, reduced to letters and digits, are
+// equal or one contains the other. A player with no stream here is playing
+// somewhere else (casting to a TV) or not at all.
+function streamLabelKey(label) {
+  var key = String(label || "").toLowerCase()
+  key = key.replace(/^pipewire alsa \[/, "")
+  key = key.replace(/\]$/, "")
+  key = key.replace(/^alsa playback \[/, "")
+  return key.replace(/[^a-z0-9]+/g, "")
+}
+
+function streamLabel(node) {
+  if (!node) return ""
+  var p = node.ready !== false && node.properties ? node.properties : {}
+  return p["application.name"] || node.description || p["media.name"] || p["node.name"] || node.name || ""
+}
+
+function playerLabel(player) {
+  if (!player) return ""
+  var dbus = String(player.dbusName || "")
+    .replace(/^org\.mpris\.MediaPlayer2\./, "")
+    .replace(/\.instance[0-9]+$/, "")
+  return player.desktopEntry || player.identity || dbus
+}
+
+function playerHasStream(player, streams) {
+  var playerKey = streamLabelKey(playerLabel(player))
+  if (!playerKey) return false
+  for (var i = 0; streams && i < streams.length; i++) {
+    var key = streamLabelKey(streamLabel(streams[i]))
+    if (key && (key === playerKey || key.indexOf(playerKey) !== -1 || playerKey.indexOf(key) !== -1))
+      return true
+  }
+  return false
+}
+
+// The players playing on this machine, playing ones first, then paused ones
+// that still hold a stream here (what middle-click would resume).
+function localPlayers(players, streams) {
+  var playing = []
+  var paused = []
+  for (var i = 0; players && i < players.length; i++) {
+    var p = players[i]
+    if (!p || !playerHasStream(p, streams)) continue
+    if (p.isPlaying) playing.push(p)
+    else paused.push(p)
+  }
+  return playing.concat(paused)
+}
+
 // Track metadata comes from any app on the bus: keep it to one short line of
 // plain text before it reaches a tooltip.
 function cleanText(value, maxLength) {
@@ -109,6 +160,9 @@ if (typeof module !== "undefined") {
     isPlaybackStream: isPlaybackStream,
     isAppStream: isAppStream,
     isShellLevelMeter: isShellLevelMeter,
+    streamLabelKey: streamLabelKey,
+    playerHasStream: playerHasStream,
+    localPlayers: localPlayers,
     cleanText: cleanText,
     trackLine: trackLine
   }

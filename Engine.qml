@@ -45,15 +45,13 @@ Item {
 
   // ---- What is playing ------------------------------------------------------
   readonly property var players: Mpris.players ? Mpris.players.values : []
-  readonly property var playingPlayer: {
-    for (let i = 0; i < players.length; i++)
-      if (players[i] && players[i].isPlaying) return players[i]
-    return null
-  }
+  // Only players with a stream on this machine: one casting to a TV reports
+  // "playing" too, but its track isn't what the bars show.
+  readonly property var localPlayers: Model.localPlayers(players, playbackStreams)
+  readonly property var playingPlayer: localPlayers.length && localPlayers[0].isPlaying ? localPlayers[0] : null
   readonly property var controllablePlayer: {
-    if (playingPlayer) return playingPlayer
-    for (let i = 0; i < players.length; i++)
-      if (players[i] && players[i].canTogglePlaying) return players[i]
+    for (let i = 0; i < localPlayers.length; i++)
+      if (localPlayers[i].canTogglePlaying) return localPlayers[i]
     return null
   }
   readonly property string trackText: playingPlayer
