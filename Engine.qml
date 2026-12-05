@@ -118,12 +118,13 @@ Item {
   // as it is, and draws however many bars it outputs.
   readonly property string shippedConfig: Qt.resolvedUrl("cava.conf").toString().replace(/^file:\/\//, "")
   readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-  readonly property string generatedConfig: runtimeDir + "/eyad.cava-" + bars + ".conf"
+  // One file, rewritten when the count changes, so nothing piles up.
+  readonly property string generatedConfig: runtimeDir + "/eyad.cava.conf"
   readonly property bool needsGenerated: userConfigPath === "" && bars !== Model.DEFAULT_BARS
   readonly property string configPath: userConfigPath !== "" ? userConfigPath
     : (needsGenerated ? generatedConfig : shippedConfig)
-  property string writtenConfig: ""
-  readonly property bool configReady: !needsGenerated || writtenConfig === generatedConfig
+  property int writtenBars: 0
+  readonly property bool configReady: !needsGenerated || writtenBars === bars
 
   // cava reads its config once, so a new one needs a fresh cava.
   property bool restarting: false
@@ -136,25 +137,28 @@ Item {
     if (cava.running) kickCava()
   }
   onConfigPathChanged: restartCava()
-  onWrittenConfigChanged: restartCava()
+  onWrittenBarsChanged: restartCava()
 
   Process {
     id: writer
-    property string target: ""
+    property int target: 0
     // The values are a clamped number and paths the engine built, passed as
     // arguments rather than spliced into the script.
     command: ["sh", "-c", "sed \"s/^bars *=.*/bars = $1/\" \"$2\" > \"$3\"",
-      "sh", String(engine.bars), engine.shippedConfig, target]
-    onExited: function(code) { if (code === 0) engine.writtenConfig = target }
+      "sh", String(target), engine.shippedConfig, engine.generatedConfig]
+    onExited: function(code) {
+      if (code === 0) engine.writtenBars = target
+      engine.writeConfig()   // the count may have changed meanwhile
+    }
   }
 
   function writeConfig() {
-    if (!needsGenerated || writtenConfig === generatedConfig || writer.running) return
-    writer.target = generatedConfig
+    if (!needsGenerated || writtenBars === bars || writer.running) return
+    writer.target = bars
     writer.running = true
   }
   onNeedsGeneratedChanged: writeConfig()
-  onGeneratedConfigChanged: writeConfig()
+  onBarsChanged: writeConfig()
 
   Process {
     id: cava

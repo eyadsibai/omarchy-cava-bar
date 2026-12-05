@@ -35,7 +35,7 @@ Add them to the widget's entry in `~/.config/omarchy/shell.json`:
 
 | Setting      | Default | Meaning |
 |--------------|---------|---------|
-| `bars`       | `10`    | Number of bars, 2–32. Any count other than 10 runs a generated copy of `cava.conf` (in `$XDG_RUNTIME_DIR`) with only `bars` changed. |
+| `bars`       | `10`    | Number of bars, 2–32. Any count other than 10 runs a generated copy of `cava.conf` (`$XDG_RUNTIME_DIR/eyad.cava.conf`) with only `bars` changed. |
 | `barWidth`   | `3`     | Thickness of each bar, in pixels. |
 | `gap`        | `2`     | Space between bars, in pixels. |
 | `configPath` | —       | Your own cava config, used as is. It must output raw ascii (`method = raw`, `data_format = ascii`, `ascii_max_range = 100`, `bar_delimiter = 59`, `frame_delimiter = 10`); the widget draws however many bars it outputs. |
