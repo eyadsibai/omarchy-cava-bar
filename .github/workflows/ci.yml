@@ -8,9 +8,32 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Arch, as Omarchy is: the same Qt/qmllint and cava the plugin runs against.
+    container: archlinux:latest
     steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git jq shellcheck nodejs qt6-declarative cava
       - uses: actions/checkout@v4
-      - name: Validate manifest and scripts
+      - name: Validate manifest and translations
         run: |
           jq empty manifest.json
-          shellcheck install.sh
+          for f in i18n/*.json; do jq empty "$f"; done
+      - name: Lint shell scripts
+        run: shellcheck install.sh
+      - name: Lint QML
+        # The qs.* modules exist only inside Omarchy's shell, so imports and
+        # the types they bring can't be resolved here. This still catches
+        # syntax errors and JS mistakes.
+        run: >
+          /usr/lib/qt6/bin/qmllint --max-warnings 0
+          --import disable --unqualified disable --unresolved-type disable --missing-property disable
+          Visualizer.qml Engine.qml Service.qml
+      - name: Test the model and cava.conf
+        run: node --test tests/
+      - name: cava accepts cava.conf
+        # No audio server here, so cava can't start capturing; a config error
+        # is reported before that, and is what this looks for.
+        run: |
+          out=$(timeout 3 cava -p cava.conf 2>&1 </dev/null | head -20 || true)
+          echo "$out"
+          if grep -q 'Error loading config' <<<"$out"; then exit 1; fi
